@@ -40,73 +40,7 @@ type PurseUpdateType = "increase" | "decrease";
 
 const TEAM_SIZE_CAP = 11;
 const TEAM_PURSE_CAP_LAKHS = 10000; // 100 Cr
-
-const ROUND_THREE_ICONIC_PLAYERS_IN_ORDER: string[][] = [
-  ["VIRATKOHLI"],
-  ["ROHITSHARMA"],
-  ["SHREYASIYER"],
-  ["SHUBMANGILL"],
-  ["TRAVISHEAD"],
-  ["MSDHONI", "MSD"],
-  ["RISHABHPANT"],
-  ["JOSBUTTLER"],
-  ["KLRAHUL"],
-  ["ISHANKISHAN"],
-  ["HARDIKPANDYA"],
-  ["RAVINDRAJADEJA", "RJADEJA"],
-  ["ANDRERUSSELL"],
-  ["BENSTOKES"],
-  ["SUNILNARINE"],
-  ["RASHIDKHAN"],
-  ["AXARPATEL"],
-  ["KRUNALPANDYA"],
-  ["MARCUSSTONIS", "MARCUSSTONIES"],
-  ["TIMDAVID"],
-  ["JASPRITBUMRAH"],
-  ["BHUVNESHWARKUMAR", "BHUVI"],
-  ["MITCHELLSTARC"],
-  ["JOSHHAZLEWOOD"],
-  ["TRENTBOULT"],
-  ["PATCUMMINS"],
-  ["MOHAMMADSHAMI"],
-  ["JOFRAARCHER"],
-  ["KAGISORABADA", "RABADA"],
-  ["ARSHDEEPSINGH"],
-];
-
-const normalizeNameKey = (value: unknown): string => {
-  return String(value ?? "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
-};
-
-const ROUND_THREE_ICONIC_SEQUENCE_BY_KEY = new Map<string, number>();
-ROUND_THREE_ICONIC_PLAYERS_IN_ORDER.forEach((aliases, index) => {
-  aliases.forEach((alias) => {
-    ROUND_THREE_ICONIC_SEQUENCE_BY_KEY.set(alias, index + 1);
-  });
-});
-
-const getIconicSequenceByName = (row: Record<string, unknown>): number | null => {
-  const normalizedName = normalizeNameKey(readOptionalString(row, "name"));
-
-  if (!normalizedName) {
-    return null;
-  }
-
-  const exactMatch = ROUND_THREE_ICONIC_SEQUENCE_BY_KEY.get(normalizedName);
-  if (typeof exactMatch === "number") {
-    return exactMatch;
-  }
-
-  for (const [alias, sequence] of ROUND_THREE_ICONIC_SEQUENCE_BY_KEY.entries()) {
-    if (normalizedName.includes(alias)) {
-      return sequence;
-    }
-  }
-
-  return null;
-};
+const ROUND_THREE_ROTATION_START_SL_NO = 161;
 
 const readOptionalNumber = (row: Record<string, unknown>, ...keys: string[]): number | null => {
   for (const key of keys) {
@@ -195,80 +129,26 @@ const isRoundThreeIconicRow = (row: Record<string, unknown>): boolean => {
   return false;
 };
 
-const getRoundThreeSequence = (row: Record<string, unknown>): number => {
-  const explicitSequence = readOptionalNumber(row, "round_three_sequence", "round3_sequence", "iconic_sequence");
-  if (explicitSequence !== null && explicitSequence > 0) {
-    return explicitSequence;
-  }
-
-  const sequenceFromName = getIconicSequenceByName(row);
-  if (sequenceFromName !== null) {
-    return sequenceFromName;
-  }
-
-  const serialNumber = readOptionalNumber(row, "sl_no", "slNo", "serial_no", "lot_number");
-  if (serialNumber !== null && serialNumber > 0) {
-    return serialNumber;
-  }
-
-  return Number.MAX_SAFE_INTEGER;
-};
-
 export const mapPlayersForAuctionRound = (
   rows: PlayerRow[],
   auctionRound: number,
   options?: { availableOnly?: boolean },
 ): Player[] => {
-  const filteredRows = (rows ?? [])
-    .filter((rawRow) => {
-      const row = rawRow as Record<string, unknown>;
+  const filteredRows = (rows ?? []).filter((rawRow) => {
+    const row = rawRow as Record<string, unknown>;
 
-      if (options?.availableOnly && isAssignedRow(row)) {
-        return false;
-      }
+    if (options?.availableOnly && isAssignedRow(row)) {
+      return false;
+    }
 
-      if (auctionRound <= 2 && isRoundThreeIconicRow(row)) {
-        return false;
-      }
+    if (auctionRound <= 2 && isRoundThreeIconicRow(row)) {
+      return false;
+    }
 
-      return true;
-    })
-    .sort((leftRaw, rightRaw) => {
-      const left = leftRaw as Record<string, unknown>;
-      const right = rightRaw as Record<string, unknown>;
+    return true;
+  });
 
-      if (auctionRound >= 3) {
-        const leftIconic = isRoundThreeIconicRow(left);
-        const rightIconic = isRoundThreeIconicRow(right);
-
-        if (leftIconic !== rightIconic) {
-          return leftIconic ? -1 : 1;
-        }
-
-        if (leftIconic && rightIconic) {
-          const sequenceDiff = getRoundThreeSequence(left) - getRoundThreeSequence(right);
-          if (sequenceDiff !== 0) {
-            return sequenceDiff;
-          }
-        }
-      }
-
-      const leftSlNo = readOptionalNumber(left, "sl_no", "slNo", "serial_no", "lot_number");
-      const rightSlNo = readOptionalNumber(right, "sl_no", "slNo", "serial_no", "lot_number");
-
-      if (leftSlNo !== null && rightSlNo !== null && leftSlNo !== rightSlNo) {
-        return leftSlNo - rightSlNo;
-      }
-
-      if (leftSlNo !== null && rightSlNo === null) return -1;
-      if (leftSlNo === null && rightSlNo !== null) return 1;
-
-      const leftName = String(readOptionalString(left, "name") ?? "");
-      const rightName = String(readOptionalString(right, "name") ?? "");
-      return leftName.localeCompare(rightName);
-    });
-
-  return filteredRows.map((row) => mapPlayerRow(row));
+  return sortPlayers(filteredRows.map((row) => mapPlayerRow(row)), auctionRound);
 };
 
 const normalizeAmount = (value: unknown): number => {
@@ -322,7 +202,7 @@ export const getErrorMessage = (error: unknown, fallback = "Unable to update auc
   return fallback;
 };
 
-export const sortPlayers = (players: Player[]): Player[] => {
+export const sortPlayersBySlNo = (players: Player[]): Player[] => {
   return [...players].sort((leftPlayer, rightPlayer) => {
     if (leftPlayer.slNo !== null && rightPlayer.slNo !== null) {
       return leftPlayer.slNo - rightPlayer.slNo;
@@ -332,6 +212,42 @@ export const sortPlayers = (players: Player[]): Player[] => {
     if (rightPlayer.slNo !== null) return 1;
     return leftPlayer.name.localeCompare(rightPlayer.name);
   });
+};
+
+export const sortPlayers = (players: Player[], auctionRound = 2): Player[] => {
+  const normallyOrderedPlayers = sortPlayersBySlNo(players);
+
+  if (auctionRound !== 3) {
+    return normallyOrderedPlayers;
+  }
+
+  const rotatedHead = normallyOrderedPlayers.filter(
+    (player) => player.slNo !== null && player.slNo >= ROUND_THREE_ROTATION_START_SL_NO,
+  );
+
+  if (!rotatedHead.length) {
+    return normallyOrderedPlayers;
+  }
+
+  const rotatedTail = normallyOrderedPlayers.filter(
+    (player) => player.slNo === null || player.slNo < ROUND_THREE_ROTATION_START_SL_NO,
+  );
+
+  return [...rotatedHead, ...rotatedTail];
+};
+
+const getRoundAwareSlNoOrder = (slNo: number | null, auctionRound: number): number => {
+  if (slNo === null) {
+    return Number.MAX_SAFE_INTEGER;
+  }
+
+  if (auctionRound !== 3) {
+    return slNo;
+  }
+
+  return slNo >= ROUND_THREE_ROTATION_START_SL_NO
+    ? slNo - ROUND_THREE_ROTATION_START_SL_NO
+    : ROUND_THREE_ROTATION_START_SL_NO + slNo;
 };
 
 export const getPlayers = async (options?: GetPlayersOptions): Promise<Player[]> => {
@@ -603,11 +519,16 @@ const selectAdjacentAvailablePlayer = async (direction: "next" | "previous"): Pr
   }
 
   const currentPlayerRow = await getPlayerRowById(auctionState.current_player_id);
-  const currentSlNo = normalizeAmount(currentPlayerRow.sl_no);
+  const currentSlNo = readOptionalNumber(currentPlayerRow, "sl_no", "slNo", "serial_no", "lot_number");
+  const currentOrder = getRoundAwareSlNoOrder(currentSlNo, auctionState.auction_round);
   const orderedCandidates =
     direction === "next"
-      ? availablePlayers.filter((player) => (player.slNo ?? 0) > currentSlNo)
-      : [...availablePlayers].reverse().filter((player) => (player.slNo ?? 0) < currentSlNo);
+      ? availablePlayers.filter(
+          (player) => getRoundAwareSlNoOrder(player.slNo, auctionState.auction_round) > currentOrder,
+        )
+      : [...availablePlayers]
+          .reverse()
+          .filter((player) => getRoundAwareSlNoOrder(player.slNo, auctionState.auction_round) < currentOrder);
   const nextPlayer = orderedCandidates[0];
 
   if (!nextPlayer) {

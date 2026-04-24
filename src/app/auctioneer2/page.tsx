@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AUCTIONEER_EMAILS } from "@/lib/admin-users";
 import { mapAuctionStateRow, mapPlayerRow } from "@/lib/auctionUtils";
 import { supabase } from "@/lib/supabase-client";
+import { sortPlayers } from "@/services/supabase";
 import { useAuthGuard } from "@/lib/useAuthGuard";
 import { Component as SilkBackgroundAnimation } from "@/app/admin/auctioneer/ui/silk-background-animation";
 import type { AuctionStateRow, Player, PlayerRow } from "@/types/player";
@@ -72,18 +73,6 @@ const TIER_STYLES: Record<
     bgLo: "bg-[rgba(234,179,8,0.06)]",
     bgGrad: "bg-[linear-gradient(180deg,#31230b,#251909)]",
   },
-};
-
-const sortPlayers = (players: Player[]): Player[] => {
-  return [...players].sort((leftPlayer, rightPlayer) => {
-    if (leftPlayer.slNo !== null && rightPlayer.slNo !== null) {
-      return leftPlayer.slNo - rightPlayer.slNo;
-    }
-
-    if (leftPlayer.slNo !== null) return -1;
-    if (rightPlayer.slNo !== null) return 1;
-    return leftPlayer.name.localeCompare(rightPlayer.name);
-  });
 };
 
 const formatLakhs = (amount: number): string => {
@@ -233,8 +222,11 @@ export default function AuctioneerTwoPage() {
     if (playersError) throw playersError;
     if (stateError) throw stateError;
 
-    const nextPlayers = sortPlayers(((playersData ?? []) as PlayerRow[]).map((row) => mapPlayerRow(row)));
     let nextState = stateData ? mapAuctionStateRow(stateData as Record<string, unknown>) : null;
+    const nextPlayers = sortPlayers(
+      ((playersData ?? []) as PlayerRow[]).map((row) => mapPlayerRow(row)),
+      nextState?.auction_round ?? 2,
+    );
     let sessionStartedAt =
       stateData && typeof (stateData as Record<string, unknown>).updated_at === "string"
         ? ((stateData as Record<string, unknown>).updated_at as string)

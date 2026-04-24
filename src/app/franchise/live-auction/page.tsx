@@ -9,7 +9,7 @@ import PlayerCard from "@/components/PlayerCard";
 import { FRANCHISE_BY_CODE, type FranchiseCode } from "@/lib/franchises";
 import { mapAuctionStateRow } from "@/lib/auctionUtils";
 import { supabase } from "@/lib/supabase-client";
-import { mapPlayersForAuctionRound } from "@/services/supabase";
+import { mapPlayersForAuctionRound, sortPlayers } from "@/services/supabase";
 import type { AuctionStateRow, Player, PlayerRow } from "@/types/player";
 
 /* ── Enhanced team colour map with darker, modern palette ───────────────── */
@@ -174,17 +174,6 @@ const formatCr = (amountInLakhs: number): string => {
   return `₹${amountInLakhs} L`;
 };
 
-const sortPlayers = (players: Player[]): Player[] => {
-  return [...players].sort((leftPlayer, rightPlayer) => {
-    if (leftPlayer.slNo !== null && rightPlayer.slNo !== null) {
-      return leftPlayer.slNo - rightPlayer.slNo;
-    }
-    if (leftPlayer.slNo !== null) return -1;
-    if (rightPlayer.slNo !== null) return 1;
-    return leftPlayer.name.localeCompare(rightPlayer.name);
-  });
-};
-
 type WinAnnouncement = {
   playerId: string;
   playerName: string;
@@ -319,8 +308,8 @@ function BidLogPanel({ bidFeed, teamTheme }: { bidFeed: string[]; teamTheme: Ret
     >
       <div className="la-bid-log__header">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M12 8v4l3 3"/>
-          <circle cx="12" cy="12" r="10"/>
+          <path d="M12 8v4l3 3" />
+          <circle cx="12" cy="12" r="10" />
         </svg>
         <h2>Live Bid History</h2>
         {bidFeed.length > 0 && (
@@ -343,8 +332,8 @@ function BidLogPanel({ bidFeed, teamTheme }: { bidFeed: string[]; teamTheme: Ret
         ) : (
           <div className="la-bid-log__empty">
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <circle cx="12" cy="12" r="10"/>
-              <path d="M12 6v6l4 2"/>
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 6v6l4 2" />
             </svg>
             <p>No bids yet</p>
             <span>Waiting for the auction to begin...</span>
@@ -406,8 +395,8 @@ function LatestBidToast({ bidFeed, teamTheme }: { bidFeed: string[]; teamTheme: 
       <div className="latest-bid-toast__content">
         <div className="latest-bid-toast__icon">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 8v4l3 3"/>
-            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 8v4l3 3" />
+            <circle cx="12" cy="12" r="10" />
           </svg>
         </div>
         <div className="latest-bid-toast__text">
@@ -461,9 +450,11 @@ function FranchiseLiveAuctionContent() {
     [franchise?.code, teams],
   );
 
+  const auctionRound = auctionState?.auction_round ?? 2;
+
   const availablePlayers = useMemo(
-    () => sortPlayers(players.filter((player) => !player.assignedFranchiseCode)),
-    [players],
+    () => sortPlayers(players.filter((player) => !player.assignedFranchiseCode), auctionRound),
+    [auctionRound, players],
   );
 
   const baseBidLakhs = currentPlayer?.basePriceLakhs ?? 0;
@@ -472,14 +463,13 @@ function FranchiseLiveAuctionContent() {
     return Math.max(baseBidLakhs, liveBidLakhs + BID_INCREMENT_LAKHS);
   }, [baseBidLakhs, liveBidLakhs]);
 
-  const auctionRound = auctionState?.auction_round ?? 2;
   const isRoundThree = auctionRound === 3;
   const isRoundThreeQualified = Boolean(teamRow?.round3_qualified);
   const isAuctionStarted = auctionState?.status === "bidding";
   const showAuctionStartOverlay = Boolean(currentPlayer) && !isAuctionStarted;
   const isTeamFull = (teamRow?.roster_count ?? 0) >= TEAM_SIZE_CAP;
   const teamSpent = teamRow?.spent_lakhs ?? 0;
-  const teamBudget = TEAM_PURSE_CAP_LAKHS;
+  const teamBudget = teamRow?.purse_lakhs ?? TEAM_PURSE_CAP_LAKHS;
   const teamRemainingPurse = Math.max(teamBudget - teamSpent, 0);
   const isFundsExhausted = teamRemainingPurse <= 0;
   const hasInsufficientFundsForNextBid = teamRemainingPurse < minimumNextBidLakhs;
@@ -544,10 +534,10 @@ function FranchiseLiveAuctionContent() {
 
         const nextTeams = (teamsData ?? []) as TeamRow[];
         const nextAuctionState = stateData ? mapAuctionStateRow(stateData as Record<string, unknown>) : null;
-        const nextPlayers = sortPlayers(mapPlayersForAuctionRound(
+        const nextPlayers = mapPlayersForAuctionRound(
           (playersData ?? []) as PlayerRow[],
           nextAuctionState?.auction_round ?? 2,
-        ));
+        );
 
         if (!isMounted) return;
 
@@ -631,7 +621,7 @@ function FranchiseLiveAuctionContent() {
 
   useEffect(() => {
     if (!franchise) return;
-    
+
     if (previousRoundRef.current === null) {
       previousRoundRef.current = auctionRound;
       return;
@@ -987,11 +977,11 @@ function FranchiseLiveAuctionContent() {
             >
               Congratulations
             </p>
-            
+
             <div style={{ position: "relative", width: "120px", height: "120px", margin: "0 auto 1.5rem", borderRadius: "50%", background: teamTheme.surface, overflow: "hidden", border: `2px solid ${teamTheme.primary}` }}>
               {winAnnouncement.imageUrl ? (
-                <img 
-                  src={winAnnouncement.imageUrl} 
+                <img
+                  src={winAnnouncement.imageUrl}
                   alt={winAnnouncement.playerName}
                   style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }}
                   onError={(e) => {
