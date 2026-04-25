@@ -139,7 +139,7 @@ type TeamRow = {
 };
 
 const TEAM_SIZE_CAP = 11;
-const TEAM_PURSE_CAP_LAKHS = 10000; // 100 Cr
+const TEAM_PURSE_CAP_LAKHS = 8000; // 80 Cr
 const BID_INCREMENT_LAKHS = 50;
 
 const LIVE_ARENA_THEME: Record<FranchiseCode, {
@@ -469,8 +469,7 @@ function FranchiseLiveAuctionContent() {
   const showAuctionStartOverlay = Boolean(currentPlayer) && !isAuctionStarted;
   const isTeamFull = (teamRow?.roster_count ?? 0) >= TEAM_SIZE_CAP;
   const teamSpent = teamRow?.spent_lakhs ?? 0;
-  const teamBudget = teamRow?.purse_lakhs ?? TEAM_PURSE_CAP_LAKHS;
-  const teamRemainingPurse = Math.max(teamBudget - teamSpent, 0);
+  const teamRemainingPurse = teamRow?.purse_lakhs ?? 0;
   const isFundsExhausted = teamRemainingPurse <= 0;
   const hasInsufficientFundsForNextBid = teamRemainingPurse < minimumNextBidLakhs;
   const teamRemainingDisplay = teamRemainingPurse;
