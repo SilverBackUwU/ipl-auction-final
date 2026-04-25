@@ -469,7 +469,8 @@ function FranchiseLiveAuctionContent() {
   const showAuctionStartOverlay = Boolean(currentPlayer) && !isAuctionStarted;
   const isTeamFull = (teamRow?.roster_count ?? 0) >= TEAM_SIZE_CAP;
   const teamSpent = teamRow?.spent_lakhs ?? 0;
-  const teamRemainingPurse = teamRow?.purse_lakhs ?? 0;
+  const teamTotalPurse = teamRow?.purse_lakhs ?? TEAM_PURSE_CAP_LAKHS;
+  const teamRemainingPurse = Math.max(teamTotalPurse - teamSpent, 0);
   const isFundsExhausted = teamRemainingPurse <= 0;
   const hasInsufficientFundsForNextBid = teamRemainingPurse < minimumNextBidLakhs;
   const teamRemainingDisplay = teamRemainingPurse;

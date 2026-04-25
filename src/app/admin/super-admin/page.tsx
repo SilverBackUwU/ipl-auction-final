@@ -632,7 +632,7 @@ export default function SuperAdminPage() {
                                 Squad: {team.roster_count}
                               </p>
                               <p className="text-[0.58rem] font-bold uppercase tracking-[0.22em] text-white/40">
-                                Rs {team.spent_lakhs}L / {Math.max(TEAM_PURSE_CAP_LAKHS - team.spent_lakhs, 0)}L
+                                Rs {team.spent_lakhs}L / {Math.max((team.purse_lakhs ?? TEAM_PURSE_CAP_LAKHS) - team.spent_lakhs, 0)}L
                               </p>
                             </div>
                           </div>

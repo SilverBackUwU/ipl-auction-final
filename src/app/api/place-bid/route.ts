@@ -120,7 +120,8 @@ export async function POST(request: Request) {
     }
 
     const teamSpentLakhs = Number(teamRow.spent_lakhs ?? 0);
-    const remainingPurseLakhs = Math.max(TEAM_PURSE_CAP_LAKHS - teamSpentLakhs, 0);
+    const teamPurseLakhs = Number(teamRow.purse_lakhs ?? TEAM_PURSE_CAP_LAKHS);
+    const remainingPurseLakhs = Math.max(teamPurseLakhs - teamSpentLakhs, 0);
     const rosterCount = Number(teamRow.roster_count ?? 0);
 
     if (remainingPurseLakhs <= 0) {
@@ -137,8 +138,8 @@ export async function POST(request: Request) {
       );
     }
 
-    if (payload.bidLakhs > TEAM_PURSE_CAP_LAKHS) {
-      return NextResponse.json({ message: "Bid exceeds configured team purse cap." }, { status: 400 });
+    if (payload.bidLakhs > teamPurseLakhs) {
+      return NextResponse.json({ message: "Bid exceeds your team's allocated purse." }, { status: 400 });
     }
 
     const { data: playerRow, error: playerReadError } = await supabase

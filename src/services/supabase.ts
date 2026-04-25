@@ -365,7 +365,8 @@ const getTeamByCode = async (teamCode: string): Promise<TeamRow> => {
 
 const ensureTeamCanReceivePlayer = async (teamCode: string, incomingBidLakhs?: number): Promise<TeamRow> => {
   const team = await getTeamByCode(teamCode);
-  const remainingPurseLakhs = Math.max(TEAM_PURSE_CAP_LAKHS - normalizeAmount(team.spent_lakhs), 0);
+  const teamActualPurse = normalizeAmount(team.purse_lakhs) || TEAM_PURSE_CAP_LAKHS;
+  const remainingPurseLakhs = Math.max(teamActualPurse - normalizeAmount(team.spent_lakhs), 0);
 
   if (team.is_blocked) {
     throw new Error(`${team.name} is blocked and cannot receive players.`);
@@ -432,12 +433,13 @@ const assignPlayerToTeam = async (playerId: string, teamCode: string, amountLakh
 
   const playerRow = await getPlayerRowById(playerId);
   const soldAmountLakhs = normalizeAmount(amountLakhs);
+  const receivingTeam = await ensureTeamCanReceivePlayer(teamCode, soldAmountLakhs);
+  const teamActualPurse = normalizeAmount(receivingTeam.purse_lakhs) || TEAM_PURSE_CAP_LAKHS;
 
-  if (soldAmountLakhs > TEAM_PURSE_CAP_LAKHS) {
-    throw new Error(`Sold amount cannot exceed ${TEAM_PURSE_CAP_LAKHS} lakhs.`);
+  if (soldAmountLakhs > teamActualPurse) {
+    throw new Error(`Sold amount cannot exceed ${teamActualPurse} lakhs (${receivingTeam.name}'s purse).`);
   }
 
-  const receivingTeam = await ensureTeamCanReceivePlayer(teamCode, soldAmountLakhs);
   const previousTeamCode = typeof playerRow.assigned_franchise_code === "string" ? playerRow.assigned_franchise_code : null;
   const previousAmountLakhs = normalizeAmount(playerRow.current_bid_lakhs);
 
@@ -650,10 +652,11 @@ export const updatePurse = async (teamCode: string, amountLakhs: number, type: P
   assertNonNegativeAmount(amountLakhs, "Purse amount");
 
   const team = await getTeamByCode(teamCode);
-  const currentRemainingPurseLakhs = Math.max(TEAM_PURSE_CAP_LAKHS - normalizeAmount(team.spent_lakhs), 0);
+  const teamActualPurse = normalizeAmount(team.purse_lakhs) || TEAM_PURSE_CAP_LAKHS;
+  const currentRemainingPurseLakhs = Math.max(teamActualPurse - normalizeAmount(team.spent_lakhs), 0);
   const nextRemainingPurseLakhs =
     type === "increase"
-      ? Math.min(currentRemainingPurseLakhs + normalizeAmount(amountLakhs), TEAM_PURSE_CAP_LAKHS)
+      ? Math.min(currentRemainingPurseLakhs + normalizeAmount(amountLakhs), teamActualPurse)
       : Math.max(currentRemainingPurseLakhs - normalizeAmount(amountLakhs), 0);
 
   const { error } = await supabase

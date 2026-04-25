@@ -690,7 +690,7 @@ function FranchiseDashboardContent() {
   }, [team]);
 
   const teamSpent = teamRow?.spent_lakhs ?? 0;
-  const teamBudget = TEAM_PURSE_CAP_LAKHS;
+  const teamBudget = teamRow?.purse_lakhs ?? TEAM_PURSE_CAP_LAKHS;
   const teamRemaining = Math.max(teamBudget - teamSpent, 0);
   const teamCount = teamRow?.roster_count ?? squadPlayers.length;
   const teamTotalCredits = useMemo(() => {
