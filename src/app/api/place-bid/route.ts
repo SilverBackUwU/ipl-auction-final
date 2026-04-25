@@ -15,7 +15,7 @@ type BidEventInsert = {
   bid_lakhs: number;
 };
 
-const TEAM_PURSE_CAP_LAKHS = 10000; // 100 Cr
+const TEAM_PURSE_CAP_LAKHS = 8000; // 80 Cr
 const TEAM_SIZE_CAP = 11;
 const BID_INCREMENT_LAKHS = 50;
 
@@ -119,9 +119,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const teamSpentLakhs = Number(teamRow.spent_lakhs ?? 0);
+    // `teams.purse_lakhs` is the live remaining purse; do not subtract spent again.
     const teamPurseLakhs = Number(teamRow.purse_lakhs ?? TEAM_PURSE_CAP_LAKHS);
-    const remainingPurseLakhs = Math.max(teamPurseLakhs - teamSpentLakhs, 0);
+    const remainingPurseLakhs = Math.max(teamPurseLakhs, 0);
     const rosterCount = Number(teamRow.roster_count ?? 0);
 
     if (remainingPurseLakhs <= 0) {
