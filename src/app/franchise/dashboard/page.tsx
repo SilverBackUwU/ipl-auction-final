@@ -34,7 +34,7 @@ type RoundTransitionModal = {
 };
 
 const TEAM_SIZE_CAP = 11;
-const TEAM_PURSE_CAP_LAKHS = 10000; // 100 Cr
+const TEAM_PURSE_CAP_LAKHS = 8000; // 80 Cr
 
 const isMissingTableError = (error: unknown): boolean => {
   if (!error || typeof error !== "object") {
@@ -689,9 +689,12 @@ function FranchiseDashboardContent() {
     };
   }, [team]);
 
-  const teamSpent = teamRow?.spent_lakhs ?? 0;
-  const teamBudget = teamRow?.purse_lakhs ?? TEAM_PURSE_CAP_LAKHS;
-  const teamRemaining = Math.max(teamBudget - teamSpent, 0);
+  const teamBudget = TEAM_PURSE_CAP_LAKHS;
+  const teamRemaining = Math.max(
+    0,
+    Math.min(teamRow?.purse_lakhs ?? TEAM_PURSE_CAP_LAKHS, TEAM_PURSE_CAP_LAKHS),
+  );
+  const teamSpent = Math.max(teamBudget - teamRemaining, 0);
   const teamCount = teamRow?.roster_count ?? squadPlayers.length;
   const teamTotalCredits = useMemo(() => {
     return squadPlayers.reduce((sum, player) => sum + (player.creditPoints || 0), 0);

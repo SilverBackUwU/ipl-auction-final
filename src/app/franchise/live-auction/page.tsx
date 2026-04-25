@@ -468,9 +468,12 @@ function FranchiseLiveAuctionContent() {
   const isAuctionStarted = auctionState?.status === "bidding";
   const showAuctionStartOverlay = Boolean(currentPlayer) && !isAuctionStarted;
   const isTeamFull = (teamRow?.roster_count ?? 0) >= TEAM_SIZE_CAP;
-  const teamSpent = teamRow?.spent_lakhs ?? 0;
-  const teamTotalPurse = teamRow?.purse_lakhs ?? TEAM_PURSE_CAP_LAKHS;
-  const teamRemainingPurse = Math.max(teamTotalPurse - teamSpent, 0);
+  const teamTotalPurse = TEAM_PURSE_CAP_LAKHS;
+  const teamRemainingPurse = Math.max(
+    0,
+    Math.min(teamRow?.purse_lakhs ?? TEAM_PURSE_CAP_LAKHS, TEAM_PURSE_CAP_LAKHS),
+  );
+  const teamSpent = Math.max(teamTotalPurse - teamRemainingPurse, 0);
   const isFundsExhausted = teamRemainingPurse <= 0;
   const hasInsufficientFundsForNextBid = teamRemainingPurse < minimumNextBidLakhs;
   const teamRemainingDisplay = teamRemainingPurse;
@@ -885,7 +888,7 @@ function FranchiseLiveAuctionContent() {
               </article>
               <article className="rounded-[0.8rem] border-[3px] p-2" style={panelSubtleStyle}>
                 <p className="text-[0.62rem] uppercase tracking-[0.18em]" style={{ color: "color-mix(in srgb, " + liveTheme.accentSoft + " 70%, transparent)" }}>Spent</p>
-                <strong>{formatCr(teamRow?.spent_lakhs ?? 0)}</strong>
+                <strong>{formatCr(teamSpent)}</strong>
               </article>
               <article className="rounded-[0.8rem] border-[3px] p-2" style={panelSubtleStyle}>
                 <p className="text-[0.62rem] uppercase tracking-[0.18em]" style={{ color: "color-mix(in srgb, " + liveTheme.accentSoft + " 70%, transparent)" }}>Remaining</p>
